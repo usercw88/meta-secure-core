@@ -23,8 +23,9 @@ Signed-off-by: Yi Zhao <yi.zhao@windriver.com>
  grub-core/lib/efi/mok2verify.c | 107 +++++++++++++++++++++++++++++++++
  grub-core/loader/i386/linux.c  |  65 +++++---------------
  grub-core/loader/linux.c       |   5 +-
+ grub-core/normal/main.c        |   2 +-
  include/grub/efi/mok2verify.h  |   8 +++
- 4 files changed, 130 insertions(+), 55 deletions(-)
+ 5 files changed, 131 insertions(+), 56 deletions(-)
 
 diff --git a/grub-core/lib/efi/mok2verify.c b/grub-core/lib/efi/mok2verify.c
 index 2e5285c..1841de7 100644
@@ -36,12 +37,12 @@ index 2e5285c..1841de7 100644
  				     void **data, grub_efi_uintn_t *data_size,
 +				     void *sigdata, grub_efi_uintn_t sigdata_size,
  				     const grub_efi_char16_t *path);
- 
+
  typedef grub_efi_status_t
 @@ -112,6 +113,112 @@ grub_is_locked (void)
- 
+
  #pragma GCC diagnostic ignored "-Wvla"
- 
+
 +grub_err_t
 +_grub_verify_file_buffer (const char *path)
 +{
@@ -158,7 +159,7 @@ index 123e685..1e4bdb7 100644
 @@ -658,55 +658,6 @@ grub_linux_unload (void)
    return GRUB_ERR_NONE;
  }
- 
+
 -#ifdef GRUB_MACHINE_EFI
 -static grub_err_t
 -grub_verify_linux (const char *path, enum grub_file_type type)
@@ -214,7 +215,7 @@ index 123e685..1e4bdb7 100644
 @@ -729,8 +680,20 @@ grub_cmd_linux (grub_command_t cmd __attribute__ ((unused)),
        goto fail;
      }
- 
+
 -  if (grub_verify_linux (argv[0], GRUB_FILE_TYPE_LINUX_KERNEL))
 -    goto fail;
 +#ifdef GRUB_MACHINE_EFI
@@ -231,7 +232,7 @@ index 123e685..1e4bdb7 100644
 +      goto fail;
 +    }
 +#endif
- 
+
    file = grub_file_open (argv[0], GRUB_FILE_TYPE_LINUX_KERNEL);
    if (! file)
 diff --git a/grub-core/loader/linux.c b/grub-core/loader/linux.c
@@ -241,7 +242,7 @@ index 09ce5c1..1e2fb51 100644
 @@ -343,10 +343,7 @@ grub_initrd_load (struct grub_linux_initrd_context *initrd_ctx,
        grub_dprintf ("linux", "Verifying initrd %s, addr=0x%lx, size=0x%lx\n",
  		    initrd_ctx->components[i].file->name, (unsigned long) ptr, (unsigned long) cursize);
- 
+
 -      /*
 -       * XXX: use grub_verify_file_buffer (initrd_ctx->components[i].file->name, ptr, cursize) in future
 -       */
@@ -250,22 +251,29 @@ index 09ce5c1..1e2fb51 100644
        if (err == GRUB_ERR_NONE)
  	{
  	  grub_dprintf ("linux", "initrd %s verified\n", initrd_ctx->components[i].file->name);
+diff --git a/grub-core/normal/main.c b/grub-core/normal/main.c
+index 5edc17a..7c52e60 100644
+--- a/grub-core/normal/main.c
++++ b/grub-core/normal/main.c
+@@ -298 +298 @@ grub_normal_execute (const char *config, int nested, int batch)
+-      err = grub_verify_file (config);
++      err = _grub_verify_file_buffer (config);
 diff --git a/include/grub/efi/mok2verify.h b/include/grub/efi/mok2verify.h
 index 98ef2d4..1efbd6b 100644
 --- a/include/grub/efi/mok2verify.h
 +++ b/include/grub/efi/mok2verify.h
 @@ -32,6 +32,7 @@
  #define GRUB_EFI_MOK2_VERIFY_HEADER 1
- 
+
  #include <grub/types.h>
 +#include <grub/efi/api.h>
- 
+
  int
  EXPORT_FUNC (grub_is_secured) (void);
 @@ -45,4 +46,11 @@ EXPORT_FUNC (grub_is_unlockable) (void);
  grub_err_t
  EXPORT_FUNC (grub_verify_file) (const char *path);
- 
+
 +grub_err_t
 +EXPORT_FUNC (_grub_verify_file_buffer) (const char *path);
 +
@@ -274,6 +282,6 @@ index 98ef2d4..1efbd6b 100644
 +                   void *sigdata, grub_ssize_t sigdata_size, const char *path);
 +
  #endif	/* ! GRUB_EFI_MOK2_VERIFY_HEADER */
--- 
+--
 2.25.1
 

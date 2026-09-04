@@ -9,8 +9,8 @@ Upstream-Status: Inappropriate [embedded specific]
 
 Signed-off-by: Jussi Keranen <jussi.keranen@vincit.com>
 ---
- grub-core/io/bufio.c | 13 +++++++++++++
- 1 file changed, 13 insertions(+)
+ grub-core/io/bufio.c | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
 
 diff --git a/grub-core/io/bufio.c b/grub-core/io/bufio.c
 index a458c3a..dad8b5a 100644
@@ -23,27 +23,30 @@ index a458c3a..dad8b5a 100644
 +#ifdef GRUB_MACHINE_EFI
 +#include <grub/efi/mok2verify.h>
 +#endif
- 
+
  GRUB_MOD_LICENSE ("GPLv3+");
- 
-@@ -91,7 +94,17 @@ grub_file_t
+
+@@ -91,7 +94,20 @@ grub_file_t
  grub_buffile_open (const char *name, enum grub_file_type type, grub_size_t size)
  {
    grub_file_t io, file;
 +#ifdef GRUB_MACHINE_EFI
 +  grub_err_t err;
- 
-+  err = grub_verify_file (name);
-+  if (err != GRUB_ERR_NONE)
+
++  if (grub_strncmp (name, "(memdisk)", sizeof ("(memdisk)") - 1) != 0)
 +    {
-+      grub_error (err, "Security Violation: %s failed to load", name);
-+      grub_print_error ();
-+      grub_halt();
++      err = grub_verify_file (name);
++      if (err != GRUB_ERR_NONE)
++        {
++          grub_error (err, "Security Violation: %s failed to load", name);
++          grub_print_error ();
++          grub_halt();
++        }
 +    }
 +#endif
    io = grub_file_open (name, type);
    if (! io)
      return 0;
--- 
+--
 2.25.1
 
